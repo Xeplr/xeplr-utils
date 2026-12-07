@@ -127,7 +127,9 @@ configureFromEnv()     // true if EMAIL_PROVIDER is set
 await sendEmail(['a@x.com'], 'Welcome', '<p>Hello</p>', ['cc@x.com'], ['/tmp/invoice.pdf'])
 ```
 
-`sendEmail(to, subject, html, cc?, attachments?)` — `to` a string or an array, `cc` an array, `attachments` an array of **file paths** (read from disk, named by their basename). Without a queue it resolves when the provider accepted the message and throws when it did not.
+`sendEmail(to, subject, html, cc?, attachments?)` — `to` a string or an array, `cc` an array, `attachments` an array of **file paths** (read from disk, named by their basename).
+
+`extra`, the sixth argument, is `{ text, headers }`: a plain-text part beside the HTML, and mail headers such as `List-Unsubscribe` / `List-Unsubscribe-Post` (one-click unsubscribe, which Gmail and Yahoo ask of bulk mail). Every provider sends both. Only `X-…` headers and `List-Unsubscribe`, `List-Unsubscribe-Post`, `List-Id`, `Reply-To`, `References`, `In-Reply-To`, `Precedence`, `Auto-Submitted` are accepted — a header that re-addresses a mail (`To`, `Bcc`, `From`) is refused, and so is a value with a line break. Without a queue it resolves when the provider accepted the message and throws when it did not.
 
 ### Configuring
 
