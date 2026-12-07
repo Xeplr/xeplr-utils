@@ -7,7 +7,7 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, logs client, SQL error
 
 ## Where things are
 - `index.js` — root exports. `package.json` `exports` lists the only allowed subpaths (no `lib/sql-error`).
-- `lib/email.js` — `configureEmail()`, `sendEmail()` → `_sendDirect()` → `sendViaSMTP/AWS/Azure/Brevo()`; `smtpFromEnv()`, `emailConfigFromEnv()`, `configureFromEnv()`, `checkEmail()`; queue mode + `getDeadLetterQueue()`, `replayDeadLetters()`.
+- `lib/email.js` — `configureEmail()`, `sendEmail(to, subject, html, cc, attachments, extra)` → `cleanExtra()` (`{ text, headers }`, `HEADERS_ALLOWED`) → `_sendDirect()` → `sendViaSMTP/AWS/Azure/Brevo()` (each sends the text part + headers; AWS goes raw when there are headers); `smtpFromEnv()`, `emailConfigFromEnv()`, `configureFromEnv()`, `checkEmail()`; queue mode + `getDeadLetterQueue()`, `replayDeadLetters()`.
 - `lib/cache.js` — `configureCache()`, `getClient()`, `get/set/del/delPattern()` (swallow errors), `disconnectCache()`; lazy `loadRedis()`.
 - `lib/queue.js` — `Queue` (memory/redis list, `_scheduleNext()` timer) and `SqlQueue` (`addToQueue` backpressure, `abort(movementId)`, `stats()`, `drain()`, `_workerLoop/_processItem`, `defaultErrorExecutor()`: retry / bisect / error-table / drop / fatal).
 - `lib/sql-error.js` — `classifySqlError()` (pg SQLSTATE class, mysql errno, mssql number, socket codes), `isRetryableSqlError()`.
