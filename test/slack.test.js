@@ -140,3 +140,72 @@ test('check: the workspace and the bot', async function () {
 test('no token: refused at once', function () {
   assert.throws(function () { slack.create({}); }, /pass \{ token \}/);
 });
+
+// ── An incoming webhook ──────────────────────────────────────────────────
+
+// A stand-in for hooks.slack.com: answers in plain text, as Slack does.
+function hookServer(script) {
+  var seen = [];
+  var server = http.createServer(function (req, res) {
+    var body = '';
+    req.on('data', function (c) { body += c; });
+    req.on('end', function () {
+      seen.push({ path: req.url, auth: req.headers.authorization, body: body ? JSON.parse(body) : null });
+      var a = script(seen.length) || { status: 200, text: 'ok' };
+      res.writeHead(a.status, Object.assign({ 'content-type': 'text/plain' }, a.headers || {}));
+      res.end(a.text || '');
+    });
+  });
+  return new Promise(function (resolve) {
+    server.listen(0, '127.0.0.1', function () {
+      var origin = 'http://127.0.0.1:' + server.address().port;
+      resolve({ origin: origin, url: origin + '/services/T1/B1/abc', seen: seen, close: function () { server.closeAllConnections(); return new Promise(function (r) { server.close(r); }); } });
+    });
+  });
+}
+
+test('webhook: posts the message to the address, no token, no channel', async function () {
+  var s = await hookServer(function () { return { status: 200, text: 'ok' }; });
+  try {
+    var r = await slack.webhook({ url: s.url, origin: s.origin }).post({ channel: 'C9', text: 'Order 42 delivered', blocks: [{ type: 'divider' }] });
+    assert.deepEqual(r, { channel: null, ts: null });
+    assert.equal(s.seen[0].path, '/services/T1/B1/abc');
+    assert.equal(s.seen[0].auth, undefined);
+    assert.deepEqual(s.seen[0].body, { text: 'Order 42 delivered', unfurl_links: false, unfurl_media: false, blocks: [{ type: 'divider' }] });
+  } finally { await s.close(); }
+});
+
+test('webhook: only Slack\'s own address is taken', function () {
+  assert.throws(function () { slack.webhook({ url: 'https://evil.example.com/services/T1/B1/x' }); }, /hooks\.slack\.com\/services/);
+  assert.throws(function () { slack.webhook({ url: 'https://hooks.slack.com.evil.example/services/x' }); }, /hooks\.slack\.com\/services/);
+  assert.doesNotThrow(function () { slack.webhook({ url: 'https://hooks.slack.com/services/T1/B1/x' }); });
+});
+
+test('webhook: a refusal says what to do; a 429 is waited out; a 5xx tried again', async function () {
+  var s = await hookServer(function () { return { status: 404, text: 'no_service' }; });
+  try {
+    await assert.rejects(slack.webhook({ url: s.url, origin: s.origin }).post({ text: 'x' }), function (e) {
+      return e.name === 'SlackError' && e.code === 'no_service' && /Incoming Webhooks/.test(e.message);
+    });
+    assert.equal(s.seen.length, 1);
+  } finally { await s.close(); }
+
+  var n = 0;
+  s = await hookServer(function (i) { n = i; return i === 1 ? { status: 429, text: 'rate_limited', headers: { 'retry-after': '1' } } : i === 2 ? { status: 503, text: '' } : { status: 200, text: 'ok' }; });
+  try {
+    var r = await slack.webhook({ url: s.url, origin: s.origin }).post({ text: 'x' });
+    assert.deepEqual(r, { channel: null, ts: null });
+    assert.equal(n, 3);
+  } finally { await s.close(); }
+});
+
+test('webhook: stopping it stops the wait', async function () {
+  var s = await hookServer(function () { return { status: 429, text: 'rate_limited', headers: { 'retry-after': '20' } }; });
+  try {
+    var ctl = new AbortController();
+    setTimeout(function () { ctl.abort(new Error('Nobody is waiting')); }, 200).unref();
+    var t0 = Date.now();
+    await assert.rejects(slack.webhook({ url: s.url, origin: s.origin }).post({ text: 'x' }, { signal: ctl.signal }), /Nobody is waiting/);
+    assert.ok(Date.now() - t0 < 5000);
+  } finally { await s.close(); }
+});

@@ -74,7 +74,7 @@ Subpaths, from the package's `exports` map — these and no others:
 | `@xeplr/utils/lib/response` | `respond`, `sanitizeError` |
 | `@xeplr/utils/lib/sms` | `register`, `setDefault`, `send`, `getProviders` |
 | `@xeplr/utils/lib/totp` | `newSecret`, `codeAt`, `verify`, `otpauthUrl` |
-| `@xeplr/utils/lib/slack` | `create`, `SlackError`, `SAY` |
+| `@xeplr/utils/lib/slack` | `create`, `webhook`, `SlackError`, `SAY`, `SAY_WEBHOOK` |
 
 `lib/sql-error` has no subpath: take `classifySqlError` from the root or from `lib/queue`.
 
@@ -576,6 +576,25 @@ await bot.check({ signal })      // → { team, teamId, botName, botId }
 - `endpoint` points it at a local server in tests; production never sets it.
 - The message itself — `text`, `blocks`, `attachments` — is what
   `@xeplr/ui-factory/model`'s `fillSlack` makes from a designed message.
+
+### Or through an incoming webhook
+
+Slack's other way in: an address the Slack app made for **one channel**
+(Incoming Webhooks → Webhook URL). No token, no channel to pick, no channel
+list, and Slack answers only "ok" — no message id comes back.
+
+```js
+const hook = slack.webhook({ url: 'https://hooks.slack.com/services/T…/B…/…' })
+await hook.post({ text: 'Order 42 delivered', blocks }, { signal })   // → { channel: null, ts: null }
+```
+
+- **Only Slack's own address is taken** (`https://hooks.slack.com/services/…`):
+  anything else is refused before a request is made, so a saved webhook can
+  never make the server post to an address someone typed. Redirects are refused.
+- The same waits and retries as the bot; a refusal (`no_service`,
+  `channel_is_archived`, `action_prohibited`…) is a `SlackError` saying what
+  to do (`SAY_WEBHOOK`).
+- `origin` points it at a local server in tests; production never sets it.
 
 ## Logger client
 

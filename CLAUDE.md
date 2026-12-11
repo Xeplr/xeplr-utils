@@ -2,7 +2,7 @@
 
 Shared server-side building blocks for every xeplr backend: email (SMTP/Brevo/SES/Azure), Redis cache,
 in-process queues incl. `SqlQueue` (the uploader's writer in @xeplr/actions), shared runs across processes,
-rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot), logs client, SQL error classification, plus an
+rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot or through a webhook), logs client, SQL error classification, plus an
 `isomorphic/` part (codes, messages, crypto) bundled into UIs. NOT a framework: no routes, no migrations.
 
 ## Where things are
@@ -19,7 +19,7 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot),
 - `lib/response.js` — `respond(res, httpCode, statusCode, messageKey, options)`, `sanitizeError()`.
 - `lib/hostGuard.js` — `isInternalHost(host)`, `internalReason(ip)` (SSRF guard for user-typed hosts).
 - `lib/sms.js` (`register/setDefault/send/getProviders`, config-driven HTTP providers), `lib/otp.js` (`requestOtp/verifyOtp/cancelOtp`, Redis), `lib/totp.js` (`newSecret/codeAt/verify/otpauthUrl`).
-- `lib/slack.js` — `create({ token, endpoint?, timeoutMs?, retries? })` → `post`, `channels`, `check`, `call`; 429 waited per Retry-After (≤30 s), 5xx/network retried 1-2-4 s; `SlackError` with Slack's `code` + `SAY` (what to do)
+- `lib/slack.js` — `create({ token, endpoint?, timeoutMs?, retries? })` → `post`, `channels`, `check`, `call`; 429 waited per Retry-After (≤30 s), 5xx/network retried 1-2-4 s; `SlackError` with Slack's `code` + `SAY` (what to do); `webhook({ url, origin? })` → `post` (an incoming webhook: only `https://hooks.slack.com/services/…`, `SAY_WEBHOOK`)
 - `lib/logger.js` — logs-service HTTP client (`LOGS_URL`); `lib/helpers.js` — `generateId()`, `formatDbDateTime()`.
 - `isomorphic/index.js` — `HTTP`, `STATUS`, `msg()`, `configureLang()`, `readResponse` (`responseReader.js`), `normalizeEmail` (`emailNormalizer.js`), helpers, countries/states.
 - `isomorphic/crypto.js` — `encrypt/decrypt` (AES-256-GCM, PBKDF2), `encryptSplit/decryptSplit`: the format of every encrypted DB connection string.
