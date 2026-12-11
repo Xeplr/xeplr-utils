@@ -15,6 +15,7 @@ const { isInternalHost } = require('./lib/hostGuard');
 const sms = require('./lib/sms');
 const otp = require('./lib/otp');
 const totp = require('./lib/totp');
+const slack = require('./lib/slack');
 
 module.exports = {
   // Email
@@ -72,5 +73,8 @@ module.exports = {
   otp,
 
   // Authenticator-app codes (RFC 6238): no SMS, no Redis
-  totp
+  totp,
+
+  // Slack: post as a bot, list its channels, check its token
+  slack
 };

@@ -49,6 +49,7 @@ var utils = require('@xeplr/utils')
 | `sms` | `lib/sms` | [SMS](#sms) |
 | `otp` | `lib/otp` | [OTP](#otp) |
 | `totp` | `lib/totp` | [Authenticator codes](#authenticator-codes-totp) |
+| `slack` | `lib/slack` | [Slack](#slack) |
 
 Subpaths, from the package's `exports` map — these and no others:
 
@@ -73,6 +74,7 @@ Subpaths, from the package's `exports` map — these and no others:
 | `@xeplr/utils/lib/response` | `respond`, `sanitizeError` |
 | `@xeplr/utils/lib/sms` | `register`, `setDefault`, `send`, `getProviders` |
 | `@xeplr/utils/lib/totp` | `newSecret`, `codeAt`, `verify`, `otpauthUrl` |
+| `@xeplr/utils/lib/slack` | `create`, `SlackError`, `SAY` |
 
 `lib/sql-error` has no subpath: take `classifySqlError` from the root or from `lib/queue`.
 
@@ -546,6 +548,34 @@ totp.codeAt(secret, Math.floor(Date.now() / 30000))             // the code for 
 ```
 
 One step either side is accepted, for a phone whose clock is a little off. The comparison is constant-time. A typed code may contain spaces.
+
+## Slack
+
+Post a message as a Slack bot, list the channels it can post in, check its
+token — Slack's Web API with the bot's token (`xoxb-…`).
+
+```js
+const { slack } = require('@xeplr/utils')
+const bot = slack.create({ token: 'xoxb-…' })
+
+await bot.post({ channel: 'C0123', text: 'Order 42 delivered', blocks }, { signal })   // → { channel, ts }
+await bot.channels({ signal })   // → [{ id, name, isPrivate, isMember }], A→Z, every page
+await bot.check({ signal })      // → { team, teamId, botName, botId }
+```
+
+- **Slow down (HTTP 429)** is waited out for as long as Slack's `Retry-After`
+  says, up to 30 s; a 5xx or a failed connection is tried again after 1, 2,
+  4 s (`retries`, default 3). Any other answer is final.
+- **A refusal is a `SlackError`** with Slack's `code` (`not_in_channel`,
+  `invalid_auth`, `missing_scope`…) and a message that says what to do
+  ("The bot is not in that channel. Invite it there: /invite @your-bot.").
+- **`signal`** stops the request and any wait; each request also has its own
+  time limit (`timeoutMs`, 15 s).
+- **Scopes the Slack app needs:** `chat:write`, `chat:write.public` (any public
+  channel without joining), `channels:read` and `groups:read` (the channel list).
+- `endpoint` points it at a local server in tests; production never sets it.
+- The message itself — `text`, `blocks`, `attachments` — is what
+  `@xeplr/ui-factory/model`'s `fillSlack` makes from a designed message.
 
 ## Logger client
 

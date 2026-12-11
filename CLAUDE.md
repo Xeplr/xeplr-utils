@@ -2,7 +2,7 @@
 
 Shared server-side building blocks for every xeplr backend: email (SMTP/Brevo/SES/Azure), Redis cache,
 in-process queues incl. `SqlQueue` (the uploader's writer in @xeplr/actions), shared runs across processes,
-rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, logs client, SQL error classification, plus an
+rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot), logs client, SQL error classification, plus an
 `isomorphic/` part (codes, messages, crypto) bundled into UIs. NOT a framework: no routes, no migrations.
 
 ## Where things are
@@ -19,6 +19,7 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, logs client, SQL error
 - `lib/response.js` — `respond(res, httpCode, statusCode, messageKey, options)`, `sanitizeError()`.
 - `lib/hostGuard.js` — `isInternalHost(host)`, `internalReason(ip)` (SSRF guard for user-typed hosts).
 - `lib/sms.js` (`register/setDefault/send/getProviders`, config-driven HTTP providers), `lib/otp.js` (`requestOtp/verifyOtp/cancelOtp`, Redis), `lib/totp.js` (`newSecret/codeAt/verify/otpauthUrl`).
+- `lib/slack.js` — `create({ token, endpoint?, timeoutMs?, retries? })` → `post`, `channels`, `check`, `call`; 429 waited per Retry-After (≤30 s), 5xx/network retried 1-2-4 s; `SlackError` with Slack's `code` + `SAY` (what to do)
 - `lib/logger.js` — logs-service HTTP client (`LOGS_URL`); `lib/helpers.js` — `generateId()`, `formatDbDateTime()`.
 - `isomorphic/index.js` — `HTTP`, `STATUS`, `msg()`, `configureLang()`, `readResponse` (`responseReader.js`), `normalizeEmail` (`emailNormalizer.js`), helpers, countries/states.
 - `isomorphic/crypto.js` — `encrypt/decrypt` (AES-256-GCM, PBKDF2), `encryptSplit/decryptSplit`: the format of every encrypted DB connection string.
@@ -54,4 +55,4 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, logs client, SQL error
 - `npm test` = `node --test test/*.test.js`.
 - Redis (`REDIS_HOST`/`REDIS_PORT`, local 127.0.0.1:6379) for `cache-delPattern`, `run-registry` (spawns `test/fixtures/runProcess.js` as a second process), `shared-budget`, `otp-delivery`, `totp-lockout`; each sets a per-pid `REDIS_PREFIX`.
 - `sql-error.test.js` live parts read `PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE` (fallback localhost:5435, postgres/postgres) and `MYSQL_*`; skipped when unreachable or `pg`/`mysql2` not resolvable (`pg` is not a devDependency here). Local: `PGHOST=localhost PGPORT=5432 PGUSER=vikasbhandari npm test` — an empty `PGPASSWORD` falls back to `postgres`.
-- `email-check` (fake SMTP servers in-test), `sql-queue`, `host-guard` (real DNS), `fileUploader-destination` (own temp `XEPLR_DATA_DIR`), `exports`.
+- `slack` (a real local HTTP server answering as Slack's Web API), `email-check` (fake SMTP servers in-test), `sql-queue`, `host-guard` (real DNS), `fileUploader-destination` (own temp `XEPLR_DATA_DIR`), `exports`.
