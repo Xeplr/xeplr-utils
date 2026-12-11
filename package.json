@@ -28,6 +28,7 @@
     "./lib/hostGuard": "./lib/hostGuard.js",
     "./lib/response": "./lib/response.js",
     "./lib/sms": "./lib/sms.js",
+    "./lib/slack": "./lib/slack.js",
     "./lib/totp": "./lib/totp.js"
   },
   "keywords": [
