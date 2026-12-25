@@ -17,6 +17,7 @@
     "./lib/cache": "./lib/cache.js",
     "./lib/email": "./lib/email.js",
     "./lib/fileUploader": "./lib/fileUploader.js",
+    "./lib/fileLinks": "./lib/fileLinks.js",
     "./lib/helpers": "./lib/helpers.js",
     "./lib/logger": "./lib/logger.js",
     "./lib/otp": "./lib/otp.js",

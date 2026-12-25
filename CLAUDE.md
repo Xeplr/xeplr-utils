@@ -2,8 +2,8 @@
 
 Shared server-side building blocks for every xeplr backend: email (SMTP/Brevo/SES/Azure), Redis cache,
 in-process queues incl. `SqlQueue` (the uploader's writer in @xeplr/actions), shared runs across processes,
-rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot or through a webhook), logs client, SQL error classification, plus an
-`isomorphic/` part (codes, messages, crypto) bundled into UIs. NOT a framework: no routes, no migrations.
+rate limit/lockout, shared budget, uploads, file links (hand a file to another machine; resumable download), SMS/OTP/TOTP, Slack (post as a bot or through a webhook), logs client, SQL error classification, plus an
+`isomorphic/` part (codes, messages, crypto) bundled into UIs. NOT a framework: no routes, no migrations (`FileLinks.handler()` is a handler the host mounts).
 
 ## Where things are
 - `index.js` — root exports. `package.json` `exports` lists the only allowed subpaths (no `lib/sql-error`).
@@ -16,6 +16,7 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot o
 - `lib/rateLimiter.js` — `RateLimiter`: `middleware()` (fails open), `lockedFor/fail/reset()` (lockout, fails closed).
 - `lib/sharedBudget.js` — `SharedBudget.acquire(amount, { signal, onWait })` → lease; `redisStore()` (Lua, FIFO) / `memoryStore()`.
 - `lib/fileUploader.js` — `FileUploader` (multer): `single/array/fields()`, `_authGuard`, `_folderStep` (destination asked per request), default `tenantUploads()` via `@xeplr/db/lib/dataDir`.
+- `lib/fileLinks.js` — `FileLinks` (memory or Redis, `fromEnv()` = XEPLR_RUNS_STORE): `create(file, { seconds, group, name })` → token, `find`, `closeGroup`, `handler()` (the host mounts it as a public route; 410 expired); `FileLinks.sendFile(req, res, file)` (Range/HEAD), `FileLinks.download(url, dest, opts)` (resumes with Range, retries 5xx/network, size check, signal).
 - `lib/response.js` — `respond(res, httpCode, statusCode, messageKey, options)`, `sanitizeError()`.
 - `lib/hostGuard.js` — `isInternalHost(host)`, `internalReason(ip)` (SSRF guard for user-typed hosts).
 - `lib/sms.js` (`register/setDefault/send/getProviders`, config-driven HTTP providers), `lib/otp.js` (`requestOtp/verifyOtp/cancelOtp`, Redis), `lib/totp.js` (`newSecret/codeAt/verify/otpauthUrl`).
@@ -55,4 +56,5 @@ rate limit/lockout, shared budget, uploads, SMS/OTP/TOTP, Slack (post as a bot o
 - `npm test` = `node --test test/*.test.js`.
 - Redis (`REDIS_HOST`/`REDIS_PORT`, local 127.0.0.1:6379) for `cache-delPattern`, `run-registry` (spawns `test/fixtures/runProcess.js` as a second process), `shared-budget`, `otp-delivery`, `totp-lockout`; each sets a per-pid `REDIS_PREFIX`.
 - `sql-error.test.js` live parts read `PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE` (fallback localhost:5435, postgres/postgres) and `MYSQL_*`; skipped when unreachable or `pg`/`mysql2` not resolvable (`pg` is not a devDependency here). Local: `PGHOST=localhost PGPORT=5432 PGUSER=vikasbhandari npm test` — an empty `PGPASSWORD` falls back to `postgres`.
+- `file-links` (real HTTP + Redis; download resume over dropped connections).
 - `slack` (a real local HTTP server answering as Slack's Web API), `email-check` (fake SMTP servers in-test), `sql-queue`, `host-guard` (real DNS), `fileUploader-destination` (own temp `XEPLR_DATA_DIR`), `exports`.

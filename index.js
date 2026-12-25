@@ -7,6 +7,7 @@ const Queue = require('./lib/queue');
 // Which SQL failures are worth trying again — see lib/sql-error.js.
 const { classifySqlError, isRetryableSqlError } = require('./lib/sql-error');
 const FileUploader = require('./lib/fileUploader');
+const FileLinks = require('./lib/fileLinks');
 const RateLimiter = require('./lib/rateLimiter');
 const SharedBudget = require('./lib/sharedBudget');
 const RunStore = require('./lib/runStore');
@@ -54,6 +55,9 @@ module.exports = {
 
   // File Uploader
   FileUploader,
+
+  // File links: a file handed to another machine by a link that expires; resumable download
+  FileLinks,
 
   // Rate Limiter
   RateLimiter,
