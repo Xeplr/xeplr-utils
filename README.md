@@ -42,6 +42,7 @@ var utils = require('@xeplr/utils')
 | `Queue` (with `Queue.SqlQueue`) | `lib/queue` | [Queue](#queue) |
 | `classifySqlError`, `isRetryableSqlError` | `lib/sql-error` | [SQL errors](#sql-errors) |
 | `FileUploader` | `lib/fileUploader` | [File uploads](#file-uploads) |
+| `FileLinks` | `lib/fileLinks` | [File links](#file-links) |
 | `RateLimiter` | `lib/rateLimiter` | [Rate limiting](#rate-limiting) |
 | `SharedBudget` | `lib/sharedBudget` | [Shared budget](#shared-budget) |
 | `RunStore`, `RunRegistry` | `lib/runStore`, `lib/runRegistry` | [Shared runs](#shared-runs) |
@@ -62,6 +63,7 @@ Subpaths, from the package's `exports` map — these and no others:
 | `@xeplr/utils/lib/cache` | same object as `utils.cache` |
 | `@xeplr/utils/lib/email` | the email exports above, plus `getDeadLetterQueue` and `replayDeadLetters` (not on the root) |
 | `@xeplr/utils/lib/fileUploader` | `FileUploader` |
+| `@xeplr/utils/lib/fileLinks` | `FileLinks` (with `.download`, `.sendFile`) |
 | `@xeplr/utils/lib/helpers` | `generateId`, `formatDbDateTime`, `mysqlDateTime` |
 | `@xeplr/utils/lib/logger` | the logger client |
 | `@xeplr/utils/lib/otp` | `configureOtp`, `requestOtp`, `verifyOtp`, `cancelOtp` |
@@ -365,6 +367,30 @@ app.post('/upload', uploader.single('file'), (req, res) => res.json(req.file))
 
 **A folder per request:** `destination` may be a function, `(req) => folder` (or a promise of one). It is asked for each upload and the folder is made if missing, so each file lands where that request belongs: for example, the tenant's own folder, `destination: () => require('@xeplr/actions').dataDir.resolve('uploads')`. A function that throws refuses the upload with its message and status, and nothing is written. **It is asked while the request is being handled, before the file is read** — so a function reading the request's tenant from AsyncLocalStorage (as the default does) always finds it. Multer reads the file later, as its bytes arrive; asked then, a file whose bytes came after the middleware ran was read outside the request's context and refused as "no tenant" at random (fixed in 2.0.2 and 1.1.1).
 
+## File links
+
+A file on this server handed to another machine by a **link that expires**, and a **download that resumes** where it broke off. For work that crosses machines without a shared folder: an app prepares files for a job, gives each one a link, and the other machine downloads them. AutoML's model server pulls a training's rows this way and BI pulls the results back; an export or a backup can be handed out the same way.
+
+```js
+var { FileLinks } = require('@xeplr/utils')
+
+var links = FileLinks.fromEnv()                 // the store runs use: XEPLR_RUNS_STORE (redis | memory)
+app.get('/public/files/:token', links.handler()) // mount once, as a PUBLIC path: the token is the credential
+
+var token = await links.create('/abs/path/job.json', { seconds: 3600, group: runId, name: 'job.json' })
+// hand out base + '/public/files/' + token
+await links.closeGroup(runId)                    // the work ended, however it ended: all its links die
+
+// on the other machine
+await FileLinks.download(url, '/abs/dest/job.json', { headers, signal, onBytes: (done, total) => {} })
+```
+
+- **The link is the only credential**: 64 hex characters of randomness. It lasts until its `seconds` (at most 7 days) or until its `group` is closed, whichever comes first. Serve it over HTTPS.
+- **A link lasts as long as its work, not one use.** Resuming a broken download means asking for the same link again from the byte it reached (`Range`), so a one-use link would make resuming impossible. Each link still covers one file only; close its group when the work ends.
+- **Several processes need `XEPLR_RUNS_STORE=redis`** (a link made by one worker is served by another). `fromEnv()` refuses an unset store in a cluster worker, as `RunStore.fromEnv()` does.
+- **Serving** (`handler()`, or `FileLinks.sendFile(req, res, file)` for a route of your own): GET and HEAD, whole (200) or the part asked for (206, `bytes=a-b`, `a-`, `-n`; 416 past the end). An unknown, expired or closed link answers **410** "This link has expired."; a file that has gone, 404. Paths are absolute and never come from the request; the file is checked again at every request.
+- **`download(url, dest, opts)`** keeps what is already in `dest` and asks only for the rest. A network failure or a 5xx is tried again (1, 2, 4, 8, 15 s; `retries` to change how many); a 4xx ends it at once (410 → `LINK_EXPIRED`, others `DOWNLOAD_REFUSED`). A server that ignores `Range` sends it all again and the file starts over. The size it got is checked against the size the server said. `signal` stops it (`STOPPED`); `fresh: true` starts from nothing. Returns `{ bytes, resumed }`.
+
 ## Rate limiting
 
 ```js
@@ -657,6 +683,7 @@ npm test
 
 - **cache** — `delPattern` against a local Redis (`REDIS_HOST`/`REDIS_PORT`, a per-run `REDIS_PREFIX`); skipped, and reported as skipped, when no Redis answers.
 - **email** — `checkEmail` and a real send against fake SMTP servers started in the test (one that answers, one that never does); Brevo with `fetch` stubbed, AWS and Azure without contacting them.
+- **file links** — `file-links.test.js`: a real HTTP server serving links whole, in parts and HEAD, 410 after the time or the group closing, from a second FileLinks over the same Redis (another worker); `download` resuming after the connection is dropped twice (asks only for the rest), a server ignoring Range, 410/403 ending at once, 5xx tried again, the size check, the stop.
 - **SQL** — `classifySqlError` for each dialect, and `SqlQueue`'s retry, bisect, backpressure, abort and encrypted connections.
 
 ## License
