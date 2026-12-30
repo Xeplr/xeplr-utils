@@ -126,9 +126,21 @@ test('aws and azure: settings present or named as missing, never contacted', asy
   assert.deepEqual(aws, { ok: true, provider: 'aws', detail: 'settings present, not contacted' });
 
   assert.equal((await fresh({ EMAIL_PROVIDER: 'azure' }).checkEmail()).ok, false);
+  // This package's tests have the AWS libraries (devDependencies) but not
+  // Azure's: settings present, library missing, and that is said by name.
   var azure = await fresh({ EMAIL_PROVIDER: 'azure', AZURE_COMMUNICATION_CONNECTION_STRING: 'x', AZURE_EMAIL_FROM: 'a@b.c' }).checkEmail();
-  assert.deepEqual(azure, { ok: true, provider: 'azure', detail: 'settings present, not contacted' });
+  assert.deepEqual(azure, { ok: false, provider: 'azure', detail: '@azure/communication-email is not installed — add to the app: npm install @azure/communication-email' });
   ['AWS_REGION', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SES_FROM', 'AZURE_COMMUNICATION_CONNECTION_STRING', 'AZURE_EMAIL_FROM', 'SMTP_OPTIONS'].forEach(function(k) { delete process.env[k]; });
+});
+
+test('missingLibraries names what a provider needs and this process cannot load', function() {
+  var email = require('../lib/email');
+  var without = function(gone) { return function(name) { if (gone.indexOf(name) !== -1) throw new Error('Cannot find module ' + name); return name; }; };
+  assert.deepEqual(email.missingLibraries('aws', without(['@aws-sdk/client-ses', '@aws-sdk/client-sesv2'])), ['@aws-sdk/client-ses', '@aws-sdk/client-sesv2']);
+  assert.deepEqual(email.missingLibraries('AWS', without(['@aws-sdk/client-sesv2'])), ['@aws-sdk/client-sesv2']);
+  assert.deepEqual(email.missingLibraries('aws', without([])), []);
+  assert.deepEqual(email.missingLibraries('smtp', without(['nodemailer'])), [], 'smtp brings its own');
+  assert.deepEqual(email.missingLibraries('aws'), [], 'installed here (devDependencies)');
 });
 
 test('a config given in code (configureEmail) is what gets checked', async function() {

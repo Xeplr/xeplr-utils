@@ -18,7 +18,7 @@ Uses the global `fetch` (Node 18 or later). Then install the peers for the featu
 |---|---|
 | `cache`, `otp`, `Queue` / `RateLimiter` / `SharedBudget` / `RunStore` with `store: 'redis'`, the email queue with `store: 'redis'` | `ioredis` |
 | email, `provider: 'smtp'` (and `checkEmail` for smtp) | `nodemailer` |
-| email, `provider: 'aws'` | `@aws-sdk/client-ses`; for a message with cc or attachments also `@aws-sdk/client-sesv2` and `nodemailer` |
+| email, `provider: 'aws'` | `@aws-sdk/client-ses`, and `@aws-sdk/client-sesv2` with `nodemailer` for a message with cc, attachments or headers (an email's tracking) — install both SDKs |
 | email, `provider: 'azure'` | `@azure/communication-email` |
 | email, `provider: 'brevo'` | nothing — plain HTTPS |
 | `FileUploader` | `multer` |
@@ -34,7 +34,7 @@ var utils = require('@xeplr/utils')
 
 | export | from | what |
 |---|---|---|
-| `sendEmail`, `configureEmail`, `configureFromEnv`, `emailConfigFromEnv`, `smtpFromEnv`, `checkEmail` | `lib/email` | [Email](#email) |
+| `sendEmail`, `configureEmail`, `configureFromEnv`, `emailConfigFromEnv`, `smtpFromEnv`, `checkEmail`, `missingLibraries` | `lib/email` | [Email](#email) |
 | `configureLogger`, `createSession`, `log`, `closeSession`, `getSessionLogs` | `lib/logger` | [Logger client](#logger-client) |
 | `generateId`, `formatDbDateTime`, `mysqlDateTime` | `lib/helpers` | [Helpers](#helpers) |
 | `respond`, `sanitizeError` | `lib/response` | [Responses](#responses) |
@@ -204,9 +204,9 @@ Can this process send email? **Never throws, never sends a message.** It checks 
 |---|---|
 | `smtp` | `SMTP_HOST` and `SMTP_FROM` set, then connects and authenticates (nodemailer `verify`) **with the same transport options a real send uses**, `SMTP_OPTIONS` included — so a passing check means the same connection a send makes. Gives up after `timeoutMs` (default 5000) rather than hanging startup |
 | `brevo` | key and from address set, then asks Brevo's `/v3/account` whether the API key is accepted |
-| `aws`, `azure` | the settings are present; the service is not contacted |
+| `aws`, `azure` | the settings are present **and the provider's library is installed** (`aws`: `@aws-sdk/client-ses` and `@aws-sdk/client-sesv2`; `azure`: `@azure/communication-email`); the service is not contacted. These are optional peers that npm never installs: an app that picks the provider lists them itself. Before this check, an app with `EMAIL_PROVIDER=aws` and no SDK crashed on its first email |
 
-`detail` names the missing setting or the failure (`SMTP_HOST is not set`, `nodemailer is not installed (npm install nodemailer)`, `Brevo refused the API key (401)`). `@xeplr/auth` prints it in its startup banner.
+`detail` names the missing setting or the failure (`SMTP_HOST is not set`, `nodemailer is not installed (npm install nodemailer)`, `@aws-sdk/client-ses is not installed — add to the app: npm install @aws-sdk/client-ses`, `Brevo refused the API key (401)`). `@xeplr/auth` prints it in its startup banner and, while it fails, refuses invites, activation links and password resets with "email is not set up" instead of crashing on the send. `missingLibraries(provider)` gives the list on its own.
 
 ### Queue, retries, dead letters
 

@@ -58,7 +58,8 @@
     "@xeplr/db": "^1.1.0",
     "ioredis": "^5.6.1",
     "multer": "^2.3.0",
-    "nodemailer": "^10.0.13"
+    "nodemailer": "^10.0.13",
+    "@aws-sdk/client-sesv2": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "@aws-sdk/client-ses": {
@@ -77,6 +78,9 @@
       "optional": true
     },
     "@xeplr/db": {
+      "optional": true
+    },
+    "@aws-sdk/client-sesv2": {
       "optional": true
     }
   },
