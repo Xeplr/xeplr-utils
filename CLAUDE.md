@@ -7,7 +7,7 @@ rate limit/lockout, shared budget, uploads, file links (hand a file to another m
 
 ## Where things are
 - `index.js` — root exports. `package.json` `exports` lists the only allowed subpaths (no `lib/sql-error`).
-- `lib/email.js` — `configureEmail()`, `sendEmail(to, subject, html, cc, attachments, extra)` → `cleanExtra()` (`{ text, headers }`, `HEADERS_ALLOWED`) → `_sendDirect()` → `sendViaSMTP/AWS/Azure/Brevo()` (each sends the text part + headers; AWS goes raw when there are headers); `smtpFromEnv()`, `emailConfigFromEnv()`, `configureFromEnv()`, `checkEmail()` (aws/azure: also `missingLibraries()` over `PROVIDER_LIBRARIES`, the optional peers each provider loads); queue mode + `getDeadLetterQueue()`, `replayDeadLetters()`.
+- `lib/email.js` — `configureEmail()`, `sendEmail(to, subject, html, cc, attachments, extra)` → `cleanExtra()` (`{ text, headers }`, `HEADERS_ALLOWED`) → `_sendDirect()` → `sendViaSMTP/AWS/Azure/Brevo()` (each sends the text part + headers; AWS goes raw when there are headers); `smtpFromEnv()`, `emailConfigFromEnv()` (every provider's settings — aws/azure too, or a configured send has none), `configureFromEnv()`, `checkEmail()` (aws/azure: also `missingLibraries()` over `PROVIDER_LIBRARIES`, the optional peers each provider loads); queue mode + `getDeadLetterQueue()`, `replayDeadLetters()`.
 - `lib/cache.js` — `configureCache()`, `getClient()`, `get/set/del/delPattern()` (swallow errors), `disconnectCache()`; lazy `loadRedis()`.
 - `lib/queue.js` — `Queue` (memory/redis list, `_scheduleNext()` timer) and `SqlQueue` (`addToQueue` backpressure, `abort(movementId)`, `stats()`, `drain()`, `_workerLoop/_processItem`, `defaultErrorExecutor()`: retry / bisect / error-table / drop / fatal).
 - `lib/sql-error.js` — `classifySqlError()` (pg SQLSTATE class, mysql errno, mssql number, socket codes), `isRetryableSqlError()`.
@@ -31,7 +31,7 @@ rate limit/lockout, shared budget, uploads, file links (hand a file to another m
 - Shared run: `RunRegistry.start()` → work(onProgress, signal) in this process → `_say` → `RunStore.save()`; another process `view()` → `load()`; `stop()` → `requestStop()` → owner's `onStop` → `_stopHere` aborts the signal.
 
 ## To change X, edit Y
-- New email provider → `lib/email.js` (`sendVia*`, `_sendDirect`, `emailConfigFromEnv`, `checkEmail`, its library in `PROVIDER_LIBRARIES` + an optional peer in package.json) + README Email.
+- New email provider → `lib/email.js` (`sendVia*` reading `providerSettings()`, `_sendDirect`, `emailConfigFromEnv` — it must build the provider's settings, `checkEmail`, its library in `PROVIDER_LIBRARIES` + an optional peer in package.json) + README Email.
 - Which SQL errors retry vs not → `lib/sql-error.js` tables; what SqlQueue does with them → `queue.js defaultErrorExecutor()`.
 - SqlQueue memory/backpressure/abort → `SqlQueue.addToQueue()`, `_releaseBackpressure()`, `abort()`, `_purgeAborted()`.
 - Run record shape / keep times → `runRegistry.js viewOf()`, `runStore.js` (`KEEP_SECONDS`, `RUNNING_SECONDS`, `MAX_SHARED_BYTES`).
